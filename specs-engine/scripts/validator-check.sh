@@ -369,6 +369,26 @@ if [ -d "$SPEC_DIR/_archive" ]; then
     fi
 fi
 
+# ---------- 8. V-7 _prompt 必录原始提示（脊椎） ----------
+# 只在 spec 建了 _prompt/ 时检查（--with-artifacts 才建），没建则完全静默。
+# 判据：_prompt/ 下除 README.md 外零文件 = 只搭了空架子 = 未录。产出可重做，输入不可复现。
+# 存量豁免：目录名日期戳 < 20261123（本规则生效日）→ WARN 不追溯；无日期戳 → WARN。
+if [ -d "$SPEC_DIR/_prompt" ]; then
+    echo ""
+    echo "--- V-7 _prompt 必录原始提示 ---"
+    NP=$(find "$SPEC_DIR/_prompt" -mindepth 1 -maxdepth 1 -type f ! -name 'README.md' 2>/dev/null | wc -l | tr -d ' ')
+    if [ "$NP" -gt 0 ]; then
+        ok "_prompt/ 已有 $NP 个输入文件"
+    else
+        SDAY=$(basename "$SPEC_DIR" | grep -oE '^[0-9]{8}' || true)
+        if [ -n "$SDAY" ] && [ "$SDAY" -ge 20261123 ]; then
+            err "_prompt/ 只有 README — 原始提示未录入（缺了这段就复现不出同一个结论）"
+        else
+            warn "_prompt/ 只有 README — 存量 spec 不追溯；新 spec 必须录（规则生效 2026-11-23）"
+        fi
+    fi
+fi
+
 # ---------- 汇总 ----------
 echo "==== 汇总 ===="
 if [ $ERRORS -eq 0 ] && [ $WARNINGS -eq 0 ]; then

@@ -15,7 +15,7 @@
 | [04_tasks.md](./04_tasks.md) | ⬜ | 任务清单 + 依赖图 |
 | [05_validator.md](./05_validator.md) | ⬜ | curl/SQL 验证（可执行） |
 | [deliverables/](./deliverables/README.md) | 🔄 | **产出物**（报告/对账/方案/SQL/交接件… —— 根目录只放组件，**只放当前有效版本**，产出进这里） |
-| [_prompt/](./_prompt/README.md) | — | 【按需】输入的来源：用户原话 / 一手邮件 / 审阅 prompt。判据：「缺了这段就复现不出同一个结论」。不需要则删本行 |
+| [_prompt/](./_prompt/README.md) | 🔴 | **【必录·原始提示】**任务怎么开的头、给了哪些参照物、中途改口的、**被推翻的假设**——逐字照录。判据：「缺了这段就复现不出同一个结论」。**目录建了就必录，只有 README = 未完成（门禁 V-7 报错）**；未加 `--with-artifacts` 未建目录则删本行 |
 | [_work/](./_work/README.md) | — | 【按需】过程的证据：审查 / 实测 / plan / diff / 裁剪记录 / 内部注记。判据：「这是交付物的由来，不是交付物」。不需要则删本行 |
 | [_archive/](./_archive/README.md) | — | 【按需】产出的谱系：历史版本 + 作废原因。判据：「曾经在 deliverables、现在不在」。不需要则删本行 |
 | [references/](./references/README.md) | — | 【按需】跨章节共享的基准：术语 / 业务规则 / 领域模型 / 数据字典 / 外部标准。判据：「≥2 处以它为真相源」。不需要则删本行 |

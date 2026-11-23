@@ -155,6 +155,9 @@ EOF
             echo "   ⚠️  看板生成失败（可手工跑 build-dashboard.py）"
         fi
     fi
+    if [ -d "$dir/_prompt" ]; then
+        echo "   ⓪ 原始提示先落盘: $dir/_prompt/ 逐字录本会话消息（含被推翻的假设）—— 只有 README 会被门禁 V-7 判未完成"
+    fi
     echo "   ① 替换占位符 {TICKET}/{YYYY-MM-DD HH:MM}/{author} → 填 00_README 标题"
     echo "   ② 信息不全先澄清，execution-log 记开工首条（澄清状态）"
     echo "   ③ 完成 05_validator 后跑: bash ~/.claude/skills/specs-engine/scripts/validator-check.sh \"$dir\""
@@ -214,6 +217,9 @@ cmd_sub() {
     echo "   父指针已写入: $dir/00_README.md → ../../00_README.md（${parent_name}）｜父条目 S${next_id}"
     echo "   父索引已加行: $readme"
     depth_hint "$depth"
+    if [ -d "$dir/_prompt" ]; then
+        echo "   ⓪ 原始提示先落盘: $dir/_prompt/ 逐字录本会话消息（含被推翻的假设）—— 只有 README 会被门禁 V-7 判未完成"
+    fi
     echo "   ① 本骨架不含 laws.md（继承父）/ 不含 execution-log（事件记父的）—— 见 references/subspec.md"
     echo "   ② 补 00_README §2「不在范围内」栏（最常被省，省了会被邻项拖走）"
     echo "   ③ 跑: bash ~/.claude/skills/specs-engine/scripts/validator-check.sh \"$dir\""
