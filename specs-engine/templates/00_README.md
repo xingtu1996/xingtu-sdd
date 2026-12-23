@@ -49,6 +49,8 @@
 - **③ 用户纠偏原话**：最高密度的 why；逐字引，勿转述
 - **④ 未写入 AC 的隐含约束**：业务常识/前提（如"接入即消耗"）
 
+- **会话关联（机读）**：`state.json.session_ids / sessions[] / session_index`；本地会话文件 `~/.claude/projects/<project>/<session_id>.jsonl`（新会话跑 `sdd.sh session <spec_dir>` 登记；`sdd.sh resume` 会打印 `SESSION::`）
+- **Plan 关联（机读）**：`state.json.plans[] / plan_index`（每项 `path / session / updated / registered_at`，一个 spec 可有多份 plan）；Claude Code plan 文件在 `~/.claude/plans/<slug>.md`（跑 `sdd.sh plan <spec_dir>` 登记；`sdd.sh resume` 会打印 `PLAN::`）；plan 是本地工作副本，**结论/AC/任务以 spec 为准**
 - 最近 session-record / 断点续传文件：
 - 下一步（下一个动作，一句话）：
 

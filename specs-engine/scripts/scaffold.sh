@@ -83,6 +83,13 @@ cmd_new() {
     for f in 00_README.md laws.md 01_analysis.md 02_requirements.md 03_design.md 04_tasks.md 05_validator.md execution-log.md state.json; do
         cp "$TPL/$f" "$dir/" 2>/dev/null || echo "⚠️  模板缺失: $f" >&2
     done
+    # 会话关联：把当前 Claude Code session id + 本地 jsonl 路径写入 state.json（SDD 引擎内建）
+    if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && [ -f "$HERE/scripts/sdd.sh" ]; then
+        bash "$HERE/scripts/sdd.sh" session "$dir" --role main --note "scaffold 自动登记" >/dev/null 2>&1 || true
+        # plan 关联：把当前会话用过的 Claude Code plan 文件登记进 state.json plans[]（可多个）
+        bash "$HERE/scripts/sdd.sh" plan "$dir" --note "scaffold 自动登记" >/dev/null 2>&1 || true
+    fi
+
     # 产出物目录（spec 根只放"组件"，一切产出走 deliverables/）
     mkdir -p "$dir/deliverables"
     cp "$TPL/deliverables.README.md" "$dir/deliverables/README.md" 2>/dev/null || true

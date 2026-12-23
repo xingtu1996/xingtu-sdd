@@ -6,7 +6,13 @@
 #   sdd status   <spec_dir>              机器可读状态总览
 #   sdd resume   <spec_dir>              三行断点续传（上次到哪/挂什么/下一步）
 #   sdd touch    <spec_dir> [--stage X] [--status X] [--tail "..."] [--decision D1=yes] [--hyp H1=confirmed]
-#                                        更新 state.json（执行 agent 的写原语）
+#                                        更新 state.json（执行 agent 的写原语；自动登记当前 CLAUDE_CODE_SESSION_ID）
+#   sdd session  <spec_dir> [--id ID] [--path jsonl] [--record memory文件] [--role main|related] [--note "..."] [--index 会话索引.md]
+#                                        把当前会话登记进 state.json session_ids / sessions[]（含本地 jsonl 路径）
+#   sdd plan     <spec_dir> [--path plan.md] [--id SID] [--note "..."] [--index plan索引.md]
+#                                        把 Claude Code plan 文件登记进 state.json plans[]（path/session/updated/registered_at）
+#                                        不传 --path 时，从当前会话 jsonl 自动找该会话用过的 plan（可多个）
+#   sdd refs     <spec_dir>              查看 session / plan 引用清单 + 本地路径存在性（OK/MISSING）
 #   sdd start    <phase> [--worktree]    开一个并行 phase（worktree 隔离）
 #   sdd merge    <worktree_name>         合并并行 phase 回主线
 #   sdd dashboard <specs_parent>          跨 spec 聚合看板
@@ -30,12 +36,84 @@ def load():
     try: return json.load(open(p, encoding="utf-8"))
     except: return {}
 def save(d): json.dump(d, open(p,"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+import glob, os as _os, subprocess as _sp
+from datetime import datetime as _dt
+def _now(): return _dt.now().strftime("%Y-%m-%d %H:%M")
+def _find_session_path(sid):
+    if not sid: return ""
+    g = glob.glob(_os.path.expanduser("~/.claude/projects/*/" + sid + ".jsonl"))
+    return g[0] if g else ""
+def _find_plans_for_session(sid):
+    """Claude Code plan 文件落在 ~/.claude/plans/<slug>.md；从会话 jsonl 里反查该会话用过的 plan（可多个）"""
+    if not sid: return []
+    jp = _find_session_path(sid)
+    if not jp or not _os.path.exists(jp): return []
+    try:
+        out = _sp.run(["grep", "-oE", r"plans/[A-Za-z0-9_-]+\.md", jp], capture_output=True, text=True).stdout
+    except Exception:
+        return []
+    seen = []
+    for line in out.splitlines():
+        p = _os.path.expanduser("~/.claude/plans/" + _os.path.basename(line.strip()))
+        if _os.path.exists(p) and p not in seen: seen.append(p)
+    return seen
+def _plan_time(path):
+    try: return _dt.fromtimestamp(_os.path.getmtime(path)).strftime("%Y-%m-%d %H:%M")
+    except Exception: return ""
+def _register_plan(d, path, sid="", note="", index=""):
+    if not path: return False
+    path = _os.path.abspath(_os.path.expanduser(path))
+    if not _os.path.exists(path) and not path.endswith(".md"):
+        cand = _os.path.expanduser("~/.claude/plans/" + _os.path.basename(path) + ".md")
+        if _os.path.exists(cand): path = cand
+    plans = d.setdefault("plans", [])
+    hit = next((x for x in plans if x.get("path") == path), None)
+    if hit is None:
+        hit = {"path": path}
+        plans.append(hit)
+    if sid: hit["session"] = sid
+    if note: hit["note"] = note
+    hit["updated"] = _plan_time(path) or hit.get("updated") or _now()
+    hit.setdefault("registered_at", _now())
+    if index: d["plan_index"] = index
+    d["updated"] = _now()
+    return True
+def _register_session_plans(d, sid, note=""):
+    n = 0
+    for p in _find_plans_for_session(sid):
+        if _register_plan(d, p, sid, note): n += 1
+    return n
+def _register_session(d, sid, path="", record="", role="main", note="", index=""):
+    if not sid: return False
+    if not path: path = _find_session_path(sid)
+    elif path: path = _os.path.abspath(_os.path.expanduser(path))
+    ids = d.setdefault("session_ids", [])
+    if sid not in ids: ids.append(sid)
+    sessions = d.setdefault("sessions", [])
+    hit = next((x for x in sessions if x.get("id") == sid), None)
+    if hit is None:
+        hit = {"id": sid, "role": role, "note": note}
+        sessions.append(hit)
+    if not hit.get("role"): hit["role"] = role
+    hit["path"] = path or hit.get("path", "")
+    if path:
+        parts = path.replace("\\","/").split("/")
+        hit["project"] = parts[-2] if len(parts) >= 2 else hit.get("project", "")
+    if record: hit["record"] = record
+    if note: hit["note"] = note
+    hit["updated"] = _now()
+    if index: d["session_index"] = index
+    d["updated"] = _now()
+    return True
 
 if cmd == "get":
     d = load(); print(json.dumps(d, ensure_ascii=False))
 elif cmd == "touch":
     # args: touch <path> --stage X --status X --tail "..." --set-stage X done --decision K=V --hyp K=V
     d = load()
+    _cur = _os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    _register_session(d, _cur)
+    _register_session_plans(d, _cur)
     i = 3
     while i < len(sys.argv):
         a = sys.argv[i]
@@ -78,6 +156,60 @@ elif cmd == "resume":
     print("NEXT::" + (f"下一阶段={nxt}" if nxt!="done" else "全部阶段完成，走置✅门禁"))
     if open_hyp:
         print("OPEN_HYP::" + "; ".join(f"{x['id']} {x['claim']}" for x in open_hyp))
+    sess = d.get("sessions") or []
+    if sess:
+        print("SESSION::" + "; ".join(f"{x.get('id','')} | {x.get('role','main')} | {x.get('path','(无本地路径)')}" for x in sess[:4]))
+        cur = _os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+        if cur and cur not in [x.get("id") for x in sess]:
+            print("NEW_SESSION::" + cur + " （未登记 → 跑: sdd session <spec_dir>）")
+    plans = d.get("plans") or []
+    if plans:
+        print("PLAN::" + "; ".join(f"{x.get('path','')} | {x.get('updated','')}" for x in plans[:4]))
+    cur = _os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if cur:
+        known = {x.get("path") for x in plans}
+        for _p in _find_plans_for_session(cur):
+            if _p not in known:
+                print("NEW_PLAN::" + _p + " （未登记 → 跑: sdd plan <spec_dir>）")
+elif cmd == "session":
+    # session <state.json> <sid> <path> <record> <role> <note> <index>
+    d = load()
+    sid, path, record, role, note, index = (sys.argv[3:] + [""]*6)[:6]
+    ok = _register_session(d, sid, path, record, role or "main", note, index)
+    if not ok: print("NO_SESSION_ID（未传 --id 且无 CLAUDE_CODE_SESSION_ID）"); sys.exit(3)
+    _register_session_plans(d, sid)
+    save(d)
+    print("SESSION_REGISTERED::" + sid + " :: " + (path or _find_session_path(sid) or "(未找到本地 jsonl)"))
+elif cmd == "plan":
+    # plan <state.json> <sid> <path> <note> <index>
+    d = load()
+    sid, path, note, index = (sys.argv[3:] + [""]*4)[:4]
+    if path:
+        ok = _register_plan(d, path, sid, note, index)
+        if not ok: print("NO_PLAN"); sys.exit(3)
+        save(d)
+        print("PLAN_REGISTERED::" + _os.path.abspath(_os.path.expanduser(path)) + " | session=" + (sid or "-") + " | updated=" + (_plan_time(_os.path.expanduser(path)) or _now()))
+    else:
+        found = _find_plans_for_session(sid)
+        if not found: print("NO_PLAN（当前会话未见 plan 文件；可加 --path 显式指定）"); sys.exit(3)
+        for _pp in found: _register_plan(d, _pp, sid, note, index)
+        save(d)
+        for _pp in found:
+            print("PLAN_REGISTERED::" + _pp + " | session=" + (sid or "-") + " | updated=" + (_plan_time(_pp) or _now()))
+elif cmd == "refs":
+    d = load()
+    si = d.get("session_index") or ""
+    pi = d.get("plan_index") or ""
+    print("SESSION_INDEX::" + (si or "-"))
+    for x in (d.get("sessions") or []):
+        p = x.get("path","")
+        ok = "OK" if (p and _os.path.exists(_os.path.expanduser(p))) else "MISSING"
+        print("SESSION::" + " | ".join([ok, x.get("id",""), x.get("role","main"), p or "(无本地路径)", ("record=" + x.get("record","")) if x.get("record") else "", ("note=" + x.get("note","")) if x.get("note") else ""]))
+    print("PLAN_INDEX::" + (pi or "-"))
+    for x in (d.get("plans") or []):
+        p = x.get("path","")
+        ok = "OK" if (p and _os.path.exists(_os.path.expanduser(p))) else "MISSING"
+        print("PLAN::" + " | ".join([ok, p or "(空)", "session=" + (x.get("session","") or "-"), "updated=" + (x.get("updated","") or "-"), ("note=" + x.get("note","")) if x.get("note") else ""]))
 elif cmd == "dash":
     # dashboard: scan parent dir
     parent = sys.argv[2]
@@ -98,7 +230,7 @@ PYEOF
 }
 
 usage() {
-  sed -n '2,20p' "$0"; exit 1
+  sed -n '2,24p' "$0"; exit 1
 }
 
 cmd="${1:-}"; [ $# -ge 1 ] || usage
@@ -124,6 +256,43 @@ case "$cmd" in
     dir="${1:-.}"; shift
     [ -f "$dir/state.json" ] || cp "$TPL/state.json" "$dir/state.json"
     py touch "$dir/state.json" touch "$dir/state.json" "$@"
+    ;;
+  session)
+    dir="${1:-.}"; shift
+    [ -f "$dir/state.json" ] || cp "$TPL/state.json" "$dir/state.json"
+    sid="${CLAUDE_CODE_SESSION_ID:-}"; path=""; record=""; role="main"; note=""; index=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --id) sid="${2:-}"; shift 2 ;;
+        --path) path="${2:-}"; shift 2 ;;
+        --record) record="${2:-}"; shift 2 ;;
+        --role) role="${2:-}"; shift 2 ;;
+        --note) note="${2:-}"; shift 2 ;;
+        --index) index="${2:-}"; shift 2 ;;
+        *) echo "❌ 未知参数: $1" >&2; exit 1 ;;
+      esac
+    done
+    py session "$dir/state.json" "$sid" "$path" "$record" "$role" "$note" "$index"
+    ;;
+  plan)
+    dir="${1:-.}"; shift
+    [ -f "$dir/state.json" ] || cp "$TPL/state.json" "$dir/state.json"
+    sid="${CLAUDE_CODE_SESSION_ID:-}"; path=""; note=""; index=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --path) path="${2:-}"; shift 2 ;;
+        --id) sid="${2:-}"; shift 2 ;;
+        --note) note="${2:-}"; shift 2 ;;
+        --index) index="${2:-}"; shift 2 ;;
+        *) echo "❌ 未知参数: $1" >&2; exit 1 ;;
+      esac
+    done
+    py plan "$dir/state.json" "$sid" "$path" "$note" "$index"
+    ;;
+  refs)
+    dir="${1:-.}"
+    [ -f "$dir/state.json" ] || { echo "❌ $dir/state.json 不存在"; exit 1; }
+    py refs "$dir/state.json"
     ;;
   start)
     phase="${1:?用法: sdd start <phase> [--worktree]}"; shift

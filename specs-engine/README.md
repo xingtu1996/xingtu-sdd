@@ -71,6 +71,7 @@ specs-engine/
 ├── references/
 │   ├── core.md              # 方法论正文：三铁律 + 五阶段 + 文件规范 + 门禁
 │   ├── artifacts.md         # 证据三目录判据（_prompt/_work/_archive）—— 拿不准某文件放哪时读
+│   ├── capability-spec.md   # 能力级「当前真相」页（长期模块维护时读）
 │   └── orchestration.md     # 多 Spec 并行（仅并行场景读）
 ├── templates/               # 编号制 8 骨架：00_README / laws / 01_analysis ~ 05_validator / execution-log
 │                            #   + 00_README.subspec.md（子 Spec 导航骨架）

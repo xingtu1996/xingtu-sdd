@@ -9,20 +9,59 @@
   "status": "pending",
   "stage": "analysis",
   "stages": {
-    "analysis": { "done": false, "updated": null, "note": "" },
-    "requirements": { "done": false, "updated": null, "note": "" },
-    "design": { "done": false, "updated": null, "note": "" },
-    "tasks": { "done": false, "updated": null, "note": "" },
-    "validating": { "done": false, "updated": null, "note": "" },
-    "executing": { "done": false, "updated": null, "note": "" }
+    "analysis": {
+      "done": false,
+      "updated": null,
+      "note": ""
+    },
+    "requirements": {
+      "done": false,
+      "updated": null,
+      "note": ""
+    },
+    "design": {
+      "done": false,
+      "updated": null,
+      "note": ""
+    },
+    "tasks": {
+      "done": false,
+      "updated": null,
+      "note": ""
+    },
+    "validating": {
+      "done": false,
+      "updated": null,
+      "note": ""
+    },
+    "executing": {
+      "done": false,
+      "updated": null,
+      "note": ""
+    }
   },
   "open_decisions": [
-    { "id": "D1", "question": "", "default": "", "decided": false }
+    {
+      "id": "D1",
+      "question": "",
+      "default": "",
+      "decided": false
+    }
   ],
   "hypotheses": [
-    { "id": "H1", "claim": "", "status": "open", "evidence": "" }
+    {
+      "id": "H1",
+      "claim": "",
+      "status": "open",
+      "evidence": ""
+    }
   ],
   "children_specs": [],
   "artifacts_dir": ".",
-  "tail": ""
+  "tail": "",
+  "session_ids": [],
+  "sessions": [],
+  "session_index": "",
+  "plans": [],
+  "plan_index": ""
 }
